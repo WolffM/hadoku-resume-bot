@@ -34,7 +34,7 @@ alive downstream.
 
 ## Worker API endpoints
 
-All prefixed with `basePath` (typically `/resume/api`): `/chat`, `/resume`, `/resume.pdf` (server-rendered PDF download), `/system-prompt`, `/tailored-resume`, `/cover-letter`, `/application-extras`, `/variants`, `/builder/*` (admin, the owner's blocks), and per user: `/blocks`, `/blocks/:id`, `/blocks/import`, `/contact-profile`, `DELETE /user-data`
+All prefixed with `basePath` (typically `/resume/api`): `/chat`, `/resume`, `/resume.pdf` (server-rendered PDF download), `/system-prompt`, `/tailored-resume`, `/cover-letter`, `/application-extras`, `/variants`, `/builder/*` (admin, the owner's blocks), and per user: `/blocks`, `/blocks/:id`, `/blocks/import`, `/contact-profile`, and `POST /_account/erase` (the edge's account-erase hook)
 
 ## Per-user content (`worker/src/scope.ts`)
 
@@ -76,13 +76,16 @@ resume (only an unknown or owner slug falls back to it).
   on A4, or US Letter when the user's contact location is in the US or Canada
   (`worker/src/paper.ts`); the fitter measures on the same paper. The owner's
   PDF layout, Letter paper and title are unchanged.
-- `DELETE /user-data` (`worker/src/erase.ts`) erases one user: blocks,
-  feedback, contact profile, variants and every derived cache. jobplatform
-  calls it on account deletion, naming the user; a friend may erase their
-  own. The owner's set is refused (403 `OWNER_SET`). The user's slug pointers
-  are overwritten with a tombstone rather than deleted, so their old links
-  stay `VARIANT_GONE` and unclaimable instead of falling back to the owner's
-  resume. Idempotent, so a failed run can be retried.
+- `POST /_account/erase` (`worker/src/erase.ts`) is the account-erase hook
+  (hadoku_site IDENTITY_MODEL R12): on account deletion the edge calls it
+  under its seal with the person's `X-User-Id`, and it erases their blocks,
+  feedback, contact profile, variants and every derived cache, answering
+  `{ erased: { <kind>: <count> } }` (zeros on a second call). It touches only
+  keys that carry the userId, so the owner's set is never erased. The
+  person's slug pointers are overwritten with a tombstone rather than
+  deleted, so their old links stay `VARIANT_GONE` and unclaimable instead of
+  falling back to the owner's resume. hadoku_site's `child-apps.json` row
+  declares it (`erase.path`).
 - `PUT /contact-profile` clears the user's cached tailored output (the
   location sets the paper size; the profile feeds the extras).
 - `RESUME_OWNER_USER_ID` and `ON_BEHALF_CALLER_USER_IDS` are plain `[vars]` on

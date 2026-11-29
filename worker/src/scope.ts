@@ -49,6 +49,11 @@ export type ScopeResult = { scope: ContentScope } | { status: 400 | 403 | 503; e
 /** A userId goes into KV keys, so it must be a plain token: no ':' and no spaces. */
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 
+/** True for an id that can go into this worker's KV keys. */
+export function isUserId(id: string): boolean {
+  return USER_ID_PATTERN.test(id)
+}
+
 function listed(csv: string | undefined, id: string): boolean {
   return (csv ?? '')
     .split(',')
@@ -126,7 +131,7 @@ export function resolveScope(
   if (!userId) {
     return { status: 403, error: 'No caller identity: reach this API through hadoku.me.' }
   }
-  if (!USER_ID_PATTERN.test(userId)) {
+  if (!isUserId(userId)) {
     return { status: 400, error: 'Malformed user id' }
   }
   const ownerId = env.RESUME_OWNER_USER_ID?.trim()

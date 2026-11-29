@@ -444,13 +444,15 @@ describe('variants', () => {
   })
 })
 
-describe('erasing a user', () => {
+describe('the account-erase hook', () => {
   const ROBIN_PACKET = {
     on_behalf_of_user_id: 'user-a',
     label: 'Initech - Delivery Manager',
     slug: 'robin-erase',
     markdown: '# Robin Quillfeather\n\n# Summary\n\nDelivery lead.'
   }
+  /** What edge-router sends on account deletion: its seal, member tier, the person. */
+  const edgeErase = (userId?: string) => call('POST', '/_account/erase', { tier: 'member', userId })
 
   /** user-a with blocks, contact, a packet and a cached tailoring; user-b with blocks. */
   async function seed() {
@@ -469,14 +471,17 @@ describe('erasing a user', () => {
         .map(k => [k, kv.store.get(k)])
     )
 
-  it("removes every key of the user it names, and nobody else's", async () => {
+  it("removes every key of the person the edge names, and nobody else's", async () => {
     await seed()
     const before = notUserA()
-    const res = await call('DELETE', '/user-data', jobplatform, { on_behalf_of_user_id: 'user-a' })
+    const res = await edgeErase('user-a')
     assert.equal(res.status, 200)
-    assert.equal(res.body.erased, true)
-    assert.ok(res.body.deleted > 5)
-    assert.equal(res.body.links_retired, 1)
+    const { erased } = res.body
+    assert.ok(erased.blocks > 5)
+    assert.equal(erased.contact_profile, 1)
+    assert.equal(erased.variants, 1)
+    assert.ok(erased.cached_outputs >= 1)
+    assert.equal(erased.links_retired, 1)
 
     assert.deepEqual(
       kv.keys().filter(k => k.includes('user-a')),
@@ -484,23 +489,32 @@ describe('erasing a user', () => {
     )
     assert.ok(
       ![...kv.store.values()].includes('user-a'),
-      'no value names the user either, the slug pointer included'
+      'no value names the person either, the slug pointer included'
     )
     const after = notUserA()
     before.delete('resume:variant-owner:robin-erase')
     after.delete('resume:variant-owner:robin-erase')
     assert.deepEqual(after, before, "the owner's and user-b's keys are untouched")
-    assert.equal((await call('GET', '/blocks', friendB)).body.blocks.length > 0, true)
-
-    const again = await call('DELETE', '/user-data', jobplatform, {
-      on_behalf_of_user_id: 'user-a'
-    })
-    assert.deepEqual(again.body, { erased: true, deleted: 0, links_retired: 0 }, 'idempotent')
+    assert.ok((await call('GET', '/blocks', friendB)).body.blocks.length > 0)
   })
 
-  it("leaves the erased user's links gone, never the owner's resume, and unclaimable", async () => {
+  it('answers zeros on the second call', async () => {
     await seed()
-    await call('DELETE', '/user-data', jobplatform, { on_behalf_of_user_id: 'user-a' })
+    await edgeErase('user-a')
+    const again = await edgeErase('user-a')
+    assert.equal(again.status, 200)
+    assert.deepEqual(again.body.erased, {
+      blocks: 0,
+      contact_profile: 0,
+      variants: 0,
+      cached_outputs: 0,
+      links_retired: 0
+    })
+  })
+
+  it("leaves the erased person's links gone, never the owner's resume, and unclaimable", async () => {
+    await seed()
+    await edgeErase('user-a')
     for (const path of ['/resume?v=robin-erase', '/resume.pdf?v=robin-erase']) {
       const res = await call('GET', path, null)
       assert.equal(res.status, 404, path)
@@ -513,61 +527,51 @@ describe('erasing a user', () => {
       markdown: '# B'
     })
     assert.equal(takeover.status, 409)
-    const back = await call('POST', '/variants', friendA, {
-      label: 'a',
-      slug: 'robin-erase',
-      markdown: '# A'
-    })
-    assert.equal(back.status, 409, 'not even by the erased user, whose old link stays retired')
   })
 
-  it('a friend erases their own data with no body', async () => {
+  it("never erases the owner's set, even for the owner's own id", async () => {
     await seed()
-    const res = await call('DELETE', '/user-data', friendA)
+    const ownerKeys = () => kv.keys().filter(k => !/user-[ab]/.test(k))
+    const before = ownerKeys()
+    const res = await edgeErase(OWNER_ID)
     assert.equal(res.status, 200)
-    assert.deepEqual(
-      kv.keys().filter(k => k.includes('user-a')),
-      []
-    )
+    assert.deepEqual(ownerKeys(), before)
+    assert.match((await call('GET', '/resume', null)).body.content, /Jordan Example/)
   })
 
-  it("never erases the owner's set, or another user's for a friend", async () => {
+  it('refuses a caller without the seal or without a person', async () => {
     await seed()
     const before = kv.keys()
-    const asAdmin = await call('DELETE', '/user-data', admin)
-    assert.equal(asAdmin.status, 403)
-    assert.equal(asAdmin.body.code, 'OWNER_SET')
-    const ownerById = await call('DELETE', '/user-data', jobplatform, {
-      on_behalf_of_user_id: OWNER_ID
-    })
-    assert.equal(ownerById.status, 403)
-    assert.equal(ownerById.body.code, 'OWNER_SET')
-    const spoof = await call('DELETE', '/user-data', friendB, { on_behalf_of_user_id: 'user-a' })
-    assert.equal(spoof.status, 403)
-    assert.equal(
-      (await call('DELETE', '/user-data', otherService, { on_behalf_of_user_id: 'user-a' })).status,
-      403
-    )
-    assert.equal(
-      (await call('DELETE', '/user-data', jobplatform)).status,
-      403,
-      'a service must name the user'
-    )
-    assert.equal((await call('DELETE', '/user-data', null)).status, 403)
-    assert.deepEqual(kv.keys(), before)
-  })
-
-  it('rejects a body that is not JSON', async () => {
-    const res = await app.request(
-      `${BASE}/user-data`,
+    assert.equal((await call('POST', '/_account/erase', null)).status, 401, 'no seal')
+    assert.equal((await edgeErase()).status, 401, 'sealed but names nobody')
+    const forged = await app.request(
+      `${BASE}/_account/erase`,
       {
-        method: 'DELETE',
-        headers: { 'X-Edge-Auth': SECRET, 'X-Hadoku-Tier': 'friend', 'X-User-Id': 'user-a' },
-        body: 'not json'
+        method: 'POST',
+        headers: { 'X-Edge-Auth': 'wrong', 'X-Hadoku-Tier': 'admin', 'X-User-Id': 'user-a' }
       },
       env()
     )
-    assert.equal(res.status, 400)
+    assert.equal(forged.status, 401, 'a forged seal degrades to public')
+    assert.deepEqual(kv.keys(), before)
+  })
+
+  it('ignores any person named in the body', async () => {
+    await seed()
+    const res = await call(
+      'POST',
+      '/_account/erase',
+      { tier: 'member', userId: 'user-b' },
+      {
+        on_behalf_of_user_id: 'user-a'
+      }
+    )
+    assert.equal(res.status, 200)
+    assert.ok(
+      kv.keys().some(k => k.startsWith('resume:blocks:user-a:')),
+      'user-a untouched'
+    )
+    assert.ok(!kv.keys().some(k => k.startsWith('resume:blocks:user-b:')), 'user-b erased')
   })
 })
 

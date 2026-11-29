@@ -1,15 +1,19 @@
 /**
- * Erase everything one user has stored here: their blocks, block feedback,
- * contact profile, variants and derived caches. The owner's set is never
- * erasable this way (the caller refuses the owner scope before calling).
+ * The account-erase hook's work (hadoku_site IDENTITY_MODEL R12, "Erase
+ * hooks"): everything one person has stored here, by their userId. Their
+ * blocks, block feedback, contact profile, variants and derived caches.
  *
- * A user's slug pointers are not deleted but overwritten with ERASED_POINTER:
- * a deleted pointer would turn the user's shared link into an unclaimed slug,
- * which serves the owner's resume. The tombstone keeps the link answering
- * "gone" and drops the userId it held.
+ * Only keys that carry the userId are touched, so the owner's set (the
+ * original global keys, which name nobody) is never erased by this, even for
+ * the owner's own id: it is the site's public résumé, not account data.
  *
- * Idempotent: a second run finds nothing and erases nothing, so a caller can
- * retry after a failure part way.
+ * A person's slug pointers are not deleted but overwritten with ERASED_POINTER:
+ * a deleted pointer would turn their shared link into an unclaimed slug, which
+ * serves the owner's resume. The tombstone keeps the link answering "gone" and
+ * drops the userId it held.
+ *
+ * Idempotent: a second run finds nothing to erase, so the edge's second call
+ * and a retry after a failure part way are both safe.
  */
 import type { KVNamespace } from '@cloudflare/workers-types'
 import { ERASED_POINTER, VARIANT_OWNER_PREFIX, scopeKeys, type DerivedCacheKind } from './scope.js'
@@ -58,28 +62,30 @@ async function tombstonePointers(kv: KVNamespace, userId: string): Promise<numbe
   return erased
 }
 
-export interface EraseResult {
-  /** KV keys deleted: blocks, feedback, contact, variants and caches. */
-  deleted: number
-  /** Slug pointers overwritten so the user's old links read as gone. */
+/** What one erase removed, by kind: the hook's `erased` counts. */
+export interface EraseCounts {
+  /** Block keys: the index, every block and the feedback map. */
+  blocks: number
+  contact_profile: number
+  variants: number
+  /** Cached tailored resumes, cover letters, extras and form answers. */
+  cached_outputs: number
+  /** Slug pointers overwritten so the person's old links read as gone. */
   links_retired: number
 }
 
-export async function eraseUserData(kv: KVNamespace, userId: string): Promise<EraseResult> {
+export async function eraseUserData(kv: KVNamespace, userId: string): Promise<EraseCounts> {
   const keys = scopeKeys({ kind: 'user', userId })
-  const prefixes = [
-    // index, every block and the feedback map all sit under this prefix
-    `resume:blocks:${userId}:`,
-    keys.variantListPrefix,
-    ...CACHE_KINDS.map(kind => `${keys.cache(kind)}:`)
-  ]
-  let deleted = 0
-  for (const prefix of prefixes) deleted += await deletePrefix(kv, prefix)
+  const blocks = await deletePrefix(kv, `resume:blocks:${userId}:`)
+  let contact_profile = 0
   if (await kv.get(keys.contact)) {
     await kv.delete(keys.contact)
-    deleted += 1
+    contact_profile = 1
   }
+  const variants = await deletePrefix(kv, keys.variantListPrefix)
+  let cached_outputs = 0
+  for (const kind of CACHE_KINDS) cached_outputs += await deletePrefix(kv, `${keys.cache(kind)}:`)
   // Last: until the variants are gone, a pointer still names a live packet.
   const links_retired = await tombstonePointers(kv, userId)
-  return { deleted, links_retired }
+  return { blocks, contact_profile, variants, cached_outputs, links_retired }
 }

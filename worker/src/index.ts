@@ -14,7 +14,12 @@
 
 import { Hono } from 'hono'
 import type { KVNamespace } from '@cloudflare/workers-types'
-import { createEdgeAuth, requireMinTier, type HadokuAuthContext } from '@wolffm/worker-utils'
+import {
+  createEdgeAuth,
+  requireMinTier,
+  tierAtLeast,
+  type HadokuAuthContext
+} from '@wolffm/worker-utils'
 import type { Context } from 'hono'
 import { createWorkerLogger } from '@wolffm/logger/worker'
 import { checkRateLimit, recordRequest } from './rate-limit.js'
@@ -59,6 +64,7 @@ import { eraseUserData } from './erase.js'
 import {
   NoResumeBlocksError,
   resolveScope,
+  isUserId,
   type ContentScope,
   type ScopeEnv,
   type ScopeResult
@@ -205,7 +211,6 @@ export function createResumeHandler(basePath: string, options: ResumeHandlerOpti
   app.use(`${basePath}/blocks`, friendAndUp)
   app.use(`${basePath}/blocks/*`, friendAndUp)
   app.use(`${basePath}/contact-profile`, friendAndUp)
-  app.use(`${basePath}/user-data`, friendAndUp)
 
   // Resume builder — admin-only block CRUD (the hosted replacement for the local
   // review UI). Writes go straight to CONTENT_KV, which is the source of truth;
@@ -395,26 +400,27 @@ export function createResumeHandler(basePath: string, options: ResumeHandlerOpti
     return c.json({ contact })
   })
 
-  // Erase everything this user has stored here (erase.ts). For jobplatform's
-  // account deletion, acting for the user it names, or a user erasing their own.
-  // The owner's set is never erasable this way. The body is optional.
-  app.delete(`${basePath}/user-data`, async c => {
-    let body: unknown
-    if ((await c.req.raw.clone().text()).trim()) {
-      try {
-        body = await c.req.json()
-      } catch {
-        return c.json({ error: 'Invalid JSON body' }, 400)
-      }
-    }
-    const r = scopeOf(c, onBehalfOf(body))
-    if ('error' in r) return c.json({ error: r.error }, r.status)
-    if (r.scope.kind === 'owner') return c.json(ownerSetRefusal, 403)
+  // The account-erase hook (hadoku_site IDENTITY_MODEL R12). When a person
+  // deletes their account, edge-router calls this under its seal with their
+  // X-User-Id, and closes the account only once every hook has answered its
+  // counts. The person is the edge-stamped id and nothing else, never a body
+  // field. Pages cannot reach it: the edge 404s every inbound `_account` path,
+  // and a direct origin hit has no seal, so it degrades to public and is
+  // refused here.
+  app.post(`${basePath}/_account/erase`, async c => {
+    const auth = c.get('authContext')
+    if (!tierAtLeast(auth, 'member')) return c.json({ error: 'Edge seal required' }, 401)
+    const userId = auth?.userId?.trim()
+    if (!userId) return c.json({ error: 'No X-User-Id to erase' }, 401)
+    if (!isUserId(userId)) return c.json({ error: 'Malformed user id' }, 400)
     try {
-      return c.json({ erased: true, ...(await eraseUserData(c.env.CONTENT_KV, r.scope.userId)) })
+      return c.json({ erased: await eraseUserData(c.env.CONTENT_KV, userId) })
     } catch (error) {
-      logger.error('user data erase failed', { error: (error as Error).message })
-      return c.json({ error: 'Failed to erase user data', message: (error as Error).message }, 500)
+      logger.error('account erase failed', { error: (error as Error).message })
+      return c.json(
+        { error: 'Failed to erase account data', message: (error as Error).message },
+        500
+      )
     }
   })
 

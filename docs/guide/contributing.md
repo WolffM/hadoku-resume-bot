@@ -45,10 +45,12 @@ style each section for what it is).
 valid provenance header to `public`, and two `requireMinTier` groups sit on
 top of it — friend-and-up for `/system-prompt`, `/tailored-resume`,
 `/cover-letter`, `/application-extras`, `/variants*`, and the per-user
-`/blocks*`, `/contact-profile` and `/user-data`, admin-only for
+`/blocks*` and `/contact-profile`, admin-only for
 `/builder/*`. A tier hierarchy (`public < friend < service < admin`) means
 naming the lowest tier admits everything above it, including a same-origin
-Cloudflare service binding call stamped as `service` by another app.
+Cloudflare service binding call stamped as `service` by another app. The
+account-erase hook (`/_account/erase`) checks the seal itself: member tier
+or above with an `X-User-Id`, which only the edge's account deletion sends.
 
 **The LLM provider chain** (`worker/src/llm.ts`, `worker/src/constants.ts`)
 runs Claude first: Sonnet 5.5 on the operator's Claude Code subscription, leased
