@@ -17,8 +17,8 @@ pnpm format
 `pnpm install` and `pnpm dev` need no credential or `.npmrc`: the `@wolffm/*`
 dev dependencies are npm aliases of their public npmjs copies, and the dev
 harness talks to the public résumé API. The friend-only API routes take your
-own hadoku.me key, at friend tier, as `X-User-Key`. There is no test framework
-configured in this repo — there are no tests to run.
+own hadoku.me key, at friend tier, as `X-User-Key`. `pnpm test` runs the
+worker tests (see "Tests and gates").
 
 Pass URL parameters to the dev harness to see different states:
 `?theme=ocean`, `?userType=admin&sessionId=test-123`.
@@ -44,10 +44,13 @@ style each section for what it is).
 (`worker/src/index.ts`): `createEdgeAuth()` degrades any request with no
 valid provenance header to `public`, and two `requireMinTier` groups sit on
 top of it — friend-and-up for `/system-prompt`, `/tailored-resume`,
-`/cover-letter`, `/application-extras` and `/variants*`, admin-only for
+`/cover-letter`, `/application-extras`, `/variants*`, and the per-user
+`/blocks*` and `/contact-profile`, admin-only for
 `/builder/*`. A tier hierarchy (`public < friend < service < admin`) means
 naming the lowest tier admits everything above it, including a same-origin
-Cloudflare service binding call stamped as `service` by another app.
+Cloudflare service binding call stamped as `service` by another app. The
+account-erase hook (`/_account/erase`) checks the seal itself: member tier
+or above with an `X-User-Id`, which only the edge's account deletion sends.
 
 **The LLM provider chain** (`worker/src/llm.ts`, `worker/src/constants.ts`)
 runs Claude first: Sonnet 5.5 on the operator's Claude Code subscription, leased
@@ -87,8 +90,17 @@ pnpm format      # prettier --write
 pnpm format:check
 ```
 
-No unit or end-to-end test suite exists in this repo (`AGENTS.md`, "Does
-NOT"). Verification today is manual probing against the real API.
+```sh
+pnpm test        # worker/tests on node:test, no extra dependency
+```
+
+The worker tests run the source directly (node's type stripping plus a
+`.js` to `.ts` resolve hook) against an in-memory KV and a scripted LLM chain:
+per-user isolation, résumé import, variant scoping and the HTTP gates. The
+owner golden (`worker/tests/golden/owner.json`) records what the owner's
+pipeline produced before per-user scoping; regenerate it only on purpose, with
+`node --import ./worker/tests/register.mjs worker/tests/golden/write-owner-golden.ts`.
+There is no end-to-end suite; the UI is still verified by hand.
 
 ## How it deploys
 
