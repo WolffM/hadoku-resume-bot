@@ -170,3 +170,52 @@ jobs:
       - name: Stylelint
         if: steps.scope.outputs.run == 'true'
         run: pnpm run lint:css
+
+  test:
+    name: test
+    # Hosted, deliberately: see the typecheck job above.
+    # Runner SELECTION, not a job-level `if:`, for the same reason as the jobs
+    # above: a required check that never reports would block fork PRs.
+    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) && '["ubuntu-latest"]') || vars.CI_RUNNER) }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Does this diff need testing?
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed="$(git diff --name-only \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}")"
+          echo "changed files:"; echo "$changed" | sed 's/^/  /'
+          if echo "$changed" | grep -qE '^(src/|worker/|builder/|scripts/|.*tsconfig.*\.json|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "→ no sources touched; nothing for the tests to check."
+          fi
+
+      - uses: WolffM/hadoku-actions/setup-pnpm@v1
+        id: pnpm
+        if: steps.scope.outputs.run == 'true'
+        with:
+          npm-token: ${{ secrets.HADOKU_NPM_READ_TOKEN }}
+          vault-key: ${{ secrets.KEY_SERVICE_RESUME_BOT }}
+
+      - name: Install
+        if: steps.scope.outputs.run == 'true'
+        run: pnpm --config.store-dir=${{ runner.tool_cache }}/pnpm-store install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ steps.pnpm.outputs.npm-token }}
+
+      # `--if-present` because the `test` script and worker/tests/ arrive with
+      # #40. Until then this step is a no-op; once #40 is in main, every PR and
+      # every push to main runs the suite, including the owner golden test.
+      - name: Test
+        if: steps.scope.outputs.run == 'true'
+        run: pnpm run --if-present test
