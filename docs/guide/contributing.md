@@ -44,7 +44,8 @@ style each section for what it is).
 (`worker/src/index.ts`): `createEdgeAuth()` degrades any request with no
 valid provenance header to `public`, and two `requireMinTier` groups sit on
 top of it — friend-and-up for `/system-prompt`, `/tailored-resume`,
-`/cover-letter`, `/application-extras` and `/variants*`, admin-only for
+`/cover-letter`, `/application-extras`, `/variants*`, and the per-user
+`/blocks*`, `/contact-profile` and `/user-data`, admin-only for
 `/builder/*`. A tier hierarchy (`public < friend < service < admin`) means
 naming the lowest tier admits everything above it, including a same-origin
 Cloudflare service binding call stamped as `service` by another app.

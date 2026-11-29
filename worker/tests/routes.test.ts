@@ -188,10 +188,11 @@ describe('tailoring for a non-owner', () => {
     assert.equal(unlisted.status, 403)
   })
 
-  it("the service itself, naming nobody, gets its own empty scope, not the owner's", async () => {
+  it('the service itself, naming nobody, is refused: no scope of its own, no owner fallback', async () => {
     const res = await call('POST', '/tailored-resume', jobplatform, JOB)
-    assert.equal(res.status, 409)
-    assert.equal(res.body.code, 'NO_RESUME_BLOCKS')
+    assert.equal(res.status, 403)
+    assert.equal(llm.prompts.length, 0, 'refused before any LLM call')
+    assert.equal((await call('GET', '/variants', jobplatform)).status, 403)
   })
 
   it("the owner, named by the service or calling as admin, still gets the owner's resume", async () => {
@@ -440,5 +441,144 @@ describe('variants', () => {
     const page = await call('GET', '/resume?v=user-a:secret', null)
     assert.equal(page.body.variant, undefined, 'falls back to the canonical resume')
     assert.match(page.body.content, /Jordan Example/)
+  })
+})
+
+describe('erasing a user', () => {
+  const ROBIN_PACKET = {
+    on_behalf_of_user_id: 'user-a',
+    label: 'Initech - Delivery Manager',
+    slug: 'robin-erase',
+    markdown: '# Robin Quillfeather\n\n# Summary\n\nDelivery lead.'
+  }
+
+  /** user-a with blocks, contact, a packet and a cached tailoring; user-b with blocks. */
+  async function seed() {
+    await call('POST', '/blocks/import', friendA, { resume_text: PERSONA_MARKDOWN })
+    await call('POST', '/blocks/import', friendB, { resume_text: PERSONA_MARKDOWN })
+    assert.equal((await call('POST', '/variants', jobplatform, ROBIN_PACKET)).status, 200)
+    assert.equal((await call('POST', '/tailored-resume', friendA, JOB)).status, 200)
+    assert.ok(kv.keys().some(k => k.startsWith('resume:tailored:user-a:')))
+  }
+
+  const notUserA = () =>
+    new Map(
+      kv
+        .keys()
+        .filter(k => !k.includes('user-a'))
+        .map(k => [k, kv.store.get(k)])
+    )
+
+  it("removes every key of the user it names, and nobody else's", async () => {
+    await seed()
+    const before = notUserA()
+    const res = await call('DELETE', '/user-data', jobplatform, { on_behalf_of_user_id: 'user-a' })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.erased, true)
+    assert.ok(res.body.deleted > 5)
+    assert.equal(res.body.links_retired, 1)
+
+    assert.deepEqual(
+      kv.keys().filter(k => k.includes('user-a')),
+      []
+    )
+    assert.ok(
+      ![...kv.store.values()].includes('user-a'),
+      'no value names the user either, the slug pointer included'
+    )
+    const after = notUserA()
+    before.delete('resume:variant-owner:robin-erase')
+    after.delete('resume:variant-owner:robin-erase')
+    assert.deepEqual(after, before, "the owner's and user-b's keys are untouched")
+    assert.equal((await call('GET', '/blocks', friendB)).body.blocks.length > 0, true)
+
+    const again = await call('DELETE', '/user-data', jobplatform, {
+      on_behalf_of_user_id: 'user-a'
+    })
+    assert.deepEqual(again.body, { erased: true, deleted: 0, links_retired: 0 }, 'idempotent')
+  })
+
+  it("leaves the erased user's links gone, never the owner's resume, and unclaimable", async () => {
+    await seed()
+    await call('DELETE', '/user-data', jobplatform, { on_behalf_of_user_id: 'user-a' })
+    for (const path of ['/resume?v=robin-erase', '/resume.pdf?v=robin-erase']) {
+      const res = await call('GET', path, null)
+      assert.equal(res.status, 404, path)
+      assert.equal(res.body.code, 'VARIANT_GONE', path)
+      assert.doesNotMatch(JSON.stringify(res.body), /Jordan Example/, path)
+    }
+    const takeover = await call('POST', '/variants', friendB, {
+      label: 'b',
+      slug: 'robin-erase',
+      markdown: '# B'
+    })
+    assert.equal(takeover.status, 409)
+    const back = await call('POST', '/variants', friendA, {
+      label: 'a',
+      slug: 'robin-erase',
+      markdown: '# A'
+    })
+    assert.equal(back.status, 409, 'not even by the erased user, whose old link stays retired')
+  })
+
+  it('a friend erases their own data with no body', async () => {
+    await seed()
+    const res = await call('DELETE', '/user-data', friendA)
+    assert.equal(res.status, 200)
+    assert.deepEqual(
+      kv.keys().filter(k => k.includes('user-a')),
+      []
+    )
+  })
+
+  it("never erases the owner's set, or another user's for a friend", async () => {
+    await seed()
+    const before = kv.keys()
+    const asAdmin = await call('DELETE', '/user-data', admin)
+    assert.equal(asAdmin.status, 403)
+    assert.equal(asAdmin.body.code, 'OWNER_SET')
+    const ownerById = await call('DELETE', '/user-data', jobplatform, {
+      on_behalf_of_user_id: OWNER_ID
+    })
+    assert.equal(ownerById.status, 403)
+    assert.equal(ownerById.body.code, 'OWNER_SET')
+    const spoof = await call('DELETE', '/user-data', friendB, { on_behalf_of_user_id: 'user-a' })
+    assert.equal(spoof.status, 403)
+    assert.equal(
+      (await call('DELETE', '/user-data', otherService, { on_behalf_of_user_id: 'user-a' })).status,
+      403
+    )
+    assert.equal(
+      (await call('DELETE', '/user-data', jobplatform)).status,
+      403,
+      'a service must name the user'
+    )
+    assert.equal((await call('DELETE', '/user-data', null)).status, 403)
+    assert.deepEqual(kv.keys(), before)
+  })
+
+  it('rejects a body that is not JSON', async () => {
+    const res = await app.request(
+      `${BASE}/user-data`,
+      {
+        method: 'DELETE',
+        headers: { 'X-Edge-Auth': SECRET, 'X-Hadoku-Tier': 'friend', 'X-User-Id': 'user-a' },
+        body: 'not json'
+      },
+      env()
+    )
+    assert.equal(res.status, 400)
+  })
+})
+
+describe('contact profile edits', () => {
+  it("clear the user's cached output, which the old profile shaped", async () => {
+    await call('POST', '/blocks/import', friendA, { resume_text: PERSONA_MARKDOWN })
+    await call('POST', '/tailored-resume', friendA, JOB)
+    assert.ok(kv.keys().some(k => k.startsWith('resume:tailored:user-a:')))
+    await call('PUT', '/contact-profile', friendA, {
+      contact: { name: 'Robin Quillfeather', location: 'Toronto, ON' }
+    })
+    assert.ok(!kv.keys().some(k => k.startsWith('resume:tailored:user-a:')))
   })
 })

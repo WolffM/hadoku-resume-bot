@@ -52,8 +52,10 @@ import {
   replaceBlocks,
   getFeedback,
   setFeedback,
-  exportBlocks
+  exportBlocks,
+  bustDerivedCaches
 } from './builder.js'
+import { eraseUserData } from './erase.js'
 import {
   NoResumeBlocksError,
   resolveScope,
@@ -203,6 +205,7 @@ export function createResumeHandler(basePath: string, options: ResumeHandlerOpti
   app.use(`${basePath}/blocks`, friendAndUp)
   app.use(`${basePath}/blocks/*`, friendAndUp)
   app.use(`${basePath}/contact-profile`, friendAndUp)
+  app.use(`${basePath}/user-data`, friendAndUp)
 
   // Resume builder — admin-only block CRUD (the hosted replacement for the local
   // review UI). Writes go straight to CONTENT_KV, which is the source of truth;
@@ -386,7 +389,33 @@ export function createResumeHandler(basePath: string, options: ResumeHandlerOpti
     const contact = sanitizeContact(body.contact)
     if (!contact) return c.json({ error: 'contact.name is required' }, 400)
     await putContactProfile(c.env.CONTENT_KV, contact, r.scope)
+    // The location sets the paper size and the profile feeds the extras, so
+    // cached output from the old profile is stale.
+    await bustDerivedCaches(c.env.CONTENT_KV, r.scope)
     return c.json({ contact })
+  })
+
+  // Erase everything this user has stored here (erase.ts). For jobplatform's
+  // account deletion, acting for the user it names, or a user erasing their own.
+  // The owner's set is never erasable this way. The body is optional.
+  app.delete(`${basePath}/user-data`, async c => {
+    let body: unknown
+    if ((await c.req.raw.clone().text()).trim()) {
+      try {
+        body = await c.req.json()
+      } catch {
+        return c.json({ error: 'Invalid JSON body' }, 400)
+      }
+    }
+    const r = scopeOf(c, onBehalfOf(body))
+    if ('error' in r) return c.json({ error: r.error }, r.status)
+    if (r.scope.kind === 'owner') return c.json(ownerSetRefusal, 403)
+    try {
+      return c.json({ erased: true, ...(await eraseUserData(c.env.CONTENT_KV, r.scope.userId)) })
+    } catch (error) {
+      logger.error('user data erase failed', { error: (error as Error).message })
+      return c.json({ error: 'Failed to erase user data', message: (error as Error).message }, 500)
+    }
   })
 
   app.post(`${basePath}/chat`, async c => {

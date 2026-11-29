@@ -95,7 +95,7 @@ async function getIndex(kv: KVNamespace, scope: ContentScope): Promise<string[]>
  * tailoring pipeline would produce, but those caches are keyed by job hash, not
  * by block — so a plain edit would otherwise serve stale output for 24h.
  */
-async function bustDerivedCaches(kv: KVNamespace, scope: ContentScope): Promise<void> {
+export async function bustDerivedCaches(kv: KVNamespace, scope: ContentScope): Promise<void> {
   for (const prefix of derivedCachePrefixes(scope)) {
     let cursor: string | undefined
     do {

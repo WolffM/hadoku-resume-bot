@@ -67,6 +67,17 @@ describe('resolveScope', () => {
     assert.ok('error' in r)
   })
 
+  it('refuses a service caller that names no user, instead of pooling its users', () => {
+    for (const named of [undefined, null, '', '  ']) {
+      const r = resolveScope(auth('service', JOBPLATFORM_ID), env, named)
+      assert.ok('error' in r, JSON.stringify(named))
+      assert.equal(r.status, 403, JSON.stringify(named))
+    }
+    const unlisted = resolveScope(auth('service', 'svc-other'), env)
+    assert.ok('error' in unlisted)
+    assert.equal(unlisted.status, 403)
+  })
+
   it('ignores an empty on_behalf_of_user_id', () => {
     assert.deepEqual(resolveScope(auth('friend', 'user-a'), env, '  '), {
       scope: { kind: 'user', userId: 'user-a' }

@@ -34,7 +34,7 @@ alive downstream.
 
 ## Worker API endpoints
 
-All prefixed with `basePath` (typically `/resume/api`): `/chat`, `/resume`, `/resume.pdf` (server-rendered PDF download), `/system-prompt`, `/tailored-resume`, `/cover-letter`, `/application-extras`, `/variants`, `/builder/*` (admin, the owner's blocks), and per user: `/blocks`, `/blocks/:id`, `/blocks/import`, `/contact-profile`
+All prefixed with `basePath` (typically `/resume/api`): `/chat`, `/resume`, `/resume.pdf` (server-rendered PDF download), `/system-prompt`, `/tailored-resume`, `/cover-letter`, `/application-extras`, `/variants`, `/builder/*` (admin, the owner's blocks), and per user: `/blocks`, `/blocks/:id`, `/blocks/import`, `/contact-profile`, `DELETE /user-data`
 
 ## Per-user content (`worker/src/scope.ts`)
 
@@ -50,7 +50,9 @@ resume (only an unknown or owner slug falls back to it).
 
 - Scope comes from the edge-verified identity: admin, or the userId in
   `RESUME_OWNER_USER_ID`, is the owner; any other userId is its own scope; no
-  userId is 403. Never a fallback to the owner's blocks.
+  userId is 403. Never a fallback to the owner's blocks. A service caller
+  that names no user is 403 too: a service has no résumé of its own, and a
+  scope keyed by its id would pool every user it acts for.
 - A service caller acting for a person (jobplatform-api) sends
   `on_behalf_of_user_id` in the JSON body. It is honoured only when the
   caller's own userId is in `ON_BEHALF_CALLER_USER_IDS`, and only when
@@ -74,6 +76,15 @@ resume (only an unknown or owner slug falls back to it).
   on A4, or US Letter when the user's contact location is in the US or Canada
   (`worker/src/paper.ts`); the fitter measures on the same paper. The owner's
   PDF layout, Letter paper and title are unchanged.
+- `DELETE /user-data` (`worker/src/erase.ts`) erases one user: blocks,
+  feedback, contact profile, variants and every derived cache. jobplatform
+  calls it on account deletion, naming the user; a friend may erase their
+  own. The owner's set is refused (403 `OWNER_SET`). The user's slug pointers
+  are overwritten with a tombstone rather than deleted, so their old links
+  stay `VARIANT_GONE` and unclaimable instead of falling back to the owner's
+  resume. Idempotent, so a failed run can be retried.
+- `PUT /contact-profile` clears the user's cached tailored output (the
+  location sets the paper size; the profile feeds the extras).
 - `RESUME_OWNER_USER_ID` and `ON_BEHALF_CALLER_USER_IDS` are plain `[vars]` on
   resume-api in hadoku_site's wrangler config.
 

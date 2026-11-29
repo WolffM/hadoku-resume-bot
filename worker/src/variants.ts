@@ -11,6 +11,7 @@ import {
   isUserScopedRemainder,
   scopeKeys,
   variantOwnerKey,
+  ERASED_POINTER,
   type ContentScope
 } from './scope.js'
 
@@ -122,6 +123,7 @@ export async function findVariant(
   if (owned) return { variant: owned, scope: OWNER_SCOPE }
   const userId = await kv.get(variantOwnerKey(slug))
   if (!userId) return null
+  if (userId === ERASED_POINTER) return { gone: true }
   const scope: ContentScope = { kind: 'user', userId }
   const variant = await getVariant(kv, slug, scope)
   return variant ? { variant, scope } : { gone: true }
@@ -300,7 +302,11 @@ export async function mintVariant(
   // as this user's (gone), never fall through to the owner's resume. Written
   // first, so a variant write that fails part way leaves the slug reading as
   // gone rather than as an unclaimed slug that shows the owner's resume.
-  if (scope.kind === 'user') await kv.put(variantOwnerKey(slug), scope.userId)
+  if (scope.kind === 'user') {
+    // The userId rides along as metadata too, so erasing a user can find their
+    // pointers from one listing instead of a read per pointer (erase.ts).
+    await kv.put(variantOwnerKey(slug), scope.userId, { metadata: { userId: scope.userId } })
+  }
   await kv.put(scopeKeys(scope).variant(slug), JSON.stringify(variant), opts)
   return variant
 }

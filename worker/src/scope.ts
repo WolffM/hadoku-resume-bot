@@ -67,6 +67,7 @@ function listed(csv: string | undefined, id: string): boolean {
  *   RESUME_OWNER_USER_ID unset it is 503, since the owner could not be told
  *   apart from any other user.
  * - Otherwise an admin caller is the owner.
+ * - Otherwise a service caller is refused (403): it must name a user.
  * - Otherwise the caller's own userId decides: the owner's id maps to the
  *   owner scope, any other id to that user's own scope.
  * - No userId at all (a request that did not come through the edge) is 403.
@@ -110,6 +111,14 @@ export function resolveScope(
     userId = named
   } else if (tierAtLeast(auth, 'admin')) {
     return { scope: OWNER_SCOPE }
+  } else if (auth?.userType === 'service') {
+    // A service has no resume content of its own. Giving it a scope keyed by
+    // its own id would pool every user it acts for into one key space, so a
+    // single call that forgot the field would read and write that pool.
+    return {
+      status: 403,
+      error: 'A service caller must name the user it acts for (on_behalf_of_user_id).'
+    }
   } else {
     userId = auth?.userId ?? null
   }
@@ -168,14 +177,24 @@ export function scopeKeys(scope: ContentScope): ScopeKeys {
   }
 }
 
+/** Where every slug pointer lives; erase.ts walks it. */
+export const VARIANT_OWNER_PREFIX = 'resume:variant-owner:'
+
 /**
  * Points a user variant's slug at its owner, so the public `/resume?v=<slug>`
  * link (which carries only the slug) can find it. Deliberately NOT under
  * `resume:variant:`, so the owner's variant listing never walks it.
  */
 export function variantOwnerKey(slug: string): string {
-  return `resume:variant-owner:${slug}`
+  return `${VARIANT_OWNER_PREFIX}${slug}`
 }
+
+/**
+ * What an erased user's slug pointers are overwritten with. It fails
+ * USER_ID_PATTERN, so it can never be a real user: the link reads as gone, and
+ * nobody can claim the slug (which would point a recruiter's link elsewhere).
+ */
+export const ERASED_POINTER = '!erased'
 
 /** The cache prefixes a block edit in this scope must bust. */
 export function derivedCachePrefixes(scope: ContentScope): string[] {

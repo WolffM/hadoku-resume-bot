@@ -40,7 +40,9 @@ expires or is revoked, it falls back to the full résumé rather than showing
 an error, so a link someone already has never breaks. A packet minted for
 another user (through jobplatform) is the exception: once it expires or is
 deleted its link answers "expired or removed", because the full résumé is the
-owner's, not that user's.
+owner's, not that user's. Erasing that user (when their jobplatform account
+is deleted) removes their résumé content, contact details and packets, and
+their links stay "expired or removed".
 
 **How to use it.** Minting a variant (from markdown, specific content
 blocks, or straight from a job posting) and listing or revoking existing
