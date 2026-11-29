@@ -73,8 +73,8 @@ importers:
         specifier: npm:@hadoku/themes@5.14.20
         version: '@hadoku/themes@5.14.20(react@19.2.0)'
       '@wolffm/worker-utils':
-        specifier: npm:@hadoku/worker-utils@^2.0.2
-        version: '@hadoku/worker-utils@2.0.2(hono@4.12.8)(zod@4.1.12)'
+        specifier: npm:@hadoku/worker-utils@^2.0.3
+        version: '@hadoku/worker-utils@2.0.3(hono@4.12.8)(zod@4.1.12)'
       eslint:
         specifier: ^9.39.1
         version: 9.39.1
@@ -508,8 +508,8 @@ packages:
       react:
         optional: true
 
-  '@hadoku/worker-utils@2.0.2':
-    resolution: {integrity: sha512-bpUL7y18wkmEeOkROmgKme5bNTxS0YLQO1nuoHpAFx2GId6lslOsLO0hLCUDzgd/v3zMu7ywTml+8/0Kla358Q==}
+  '@hadoku/worker-utils@2.0.3':
+    resolution: {integrity: sha512-4Dx9H7g+yo65wEMPZMLH0x+f+DpZ0hXxAX13qXsRzSGlNZrLWdKZDrs898SoaPyCjrMljFU4rUqc2zcaiwzPmA==}
     peerDependencies:
       hono: ^4.11.4
 
@@ -3038,7 +3038,7 @@ snapshots:
     optionalDependencies:
       react: 19.2.0
 
-  '@hadoku/worker-utils@2.0.2(hono@4.12.8)(zod@4.1.12)':
+  '@hadoku/worker-utils@2.0.3(hono@4.12.8)(zod@4.1.12)':
     dependencies:
       '@hono/zod-openapi': 1.6.3(hono@4.12.8)(zod@4.1.12)
       '@wolffm/logger': '@hadoku/logger@1.4.5'
