@@ -22,6 +22,12 @@ describe('resolveScope', () => {
     assert.deepEqual(resolveScope(auth('friend', OWNER_ID), env), { scope: OWNER_SCOPE })
   })
 
+  it('gives a wife-tier caller their own scope: the service refusal is a kind check, not a rank', () => {
+    assert.deepEqual(resolveScope(auth('wife', 'user-w'), env), {
+      scope: { kind: 'user', userId: 'user-w' }
+    })
+  })
+
   it('treats an admin as the owner', () => {
     assert.deepEqual(resolveScope(auth('admin', 'anything'), env), { scope: OWNER_SCOPE })
   })

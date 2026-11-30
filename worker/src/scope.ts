@@ -116,7 +116,12 @@ export function resolveScope(
     userId = named
   } else if (tierAtLeast(auth, 'admin')) {
     return { scope: OWNER_SCOPE }
+    // tier-fleet-disable-next-line non-top-equality: a service caller is a kind of identity, not a rank; wife and admin are people with their own scope
   } else if (auth?.userType === 'service') {
+    // An equality, not a rank check, on purpose: the tier is the only
+    // identity-kind signal HadokuAuthContext carries, and a service
+    // identity's registry record is tier `service`. A rank check would also
+    // refuse wife, a person who gets their own scope like a friend (tested).
     // A service has no resume content of its own. Giving it a scope keyed by
     // its own id would pool every user it acts for into one key space, so a
     // single call that forgot the field would read and write that pool.
