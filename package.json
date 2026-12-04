@@ -61,7 +61,7 @@
     "@wolffm/prefs-client": "npm:@hadoku/prefs-client@^1.2.4",
     "@wolffm/task-ui-components": "npm:@hadoku/task-ui-components@4.23.52",
     "@wolffm/themes": "npm:@hadoku/themes@5.14.22",
-    "@wolffm/worker-utils": "npm:@hadoku/worker-utils@^2.0.3",
+    "@wolffm/worker-utils": "npm:@hadoku/worker-utils@^2.0.4",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
