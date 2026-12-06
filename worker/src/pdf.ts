@@ -101,7 +101,7 @@ function parseInline(text: string): InlineRun[] {
   return runs.filter(r => r.text.length > 0)
 }
 
-export function parseBlocks(markdown: string): Block[] {
+function parseBlocks(markdown: string): Block[] {
   const blocks: Block[] = []
   let paragraph: InlineRun[][] = []
 

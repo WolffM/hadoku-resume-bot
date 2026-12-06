@@ -36,7 +36,7 @@ const BLOCK_FIELDS: ReadonlySet<string> = new Set([
   'priority'
 ])
 
-export interface BlockFeedbackEntry {
+interface BlockFeedbackEntry {
   text: string
   updated: string
 }

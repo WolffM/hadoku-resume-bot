@@ -60,7 +60,7 @@ export interface ClaudePoolEnv {
 export type Defer = (work: Promise<unknown>) => void
 
 /** A lease refusal. No `status`, so the chain never waits on it as a rate limit. */
-export class LeaseUnavailable extends Error {
+class LeaseUnavailable extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'LeaseUnavailable'

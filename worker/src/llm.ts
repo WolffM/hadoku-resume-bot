@@ -26,7 +26,7 @@ export interface CompletionOptions {
  * and exactly the wrong one here, because the clock is shared. sendChatCompletion
  * rethrows this instead of continuing down the chain.
  */
-export class DeadlineExceededError extends Error {
+class DeadlineExceededError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'DeadlineExceededError'
@@ -153,7 +153,7 @@ const REQUEST_TIMEOUT_MS = 20_000
  *    its actual reason was thrown away. That blind spot is how a Gemini
  *    failure was misread as a header problem on 2026-09-15 and stayed broken.
  */
-export function providerFetch(apiKey: string, authHeader?: string) {
+function providerFetch(apiKey: string, authHeader?: string) {
   return async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers)
     if (authHeader) {
@@ -167,7 +167,7 @@ export function providerFetch(apiKey: string, authHeader?: string) {
 }
 
 /** Rebuild a failed response so its body carries a top-level `error` the SDK can read. */
-export async function normalizeErrorBody(res: Response): Promise<Response> {
+async function normalizeErrorBody(res: Response): Promise<Response> {
   const text = await res.text()
   let body = text
   let parsed: unknown

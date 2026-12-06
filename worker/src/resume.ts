@@ -54,7 +54,7 @@ export async function getResumeContent(
  * The secret is kept as a fallback so the two repos can migrate in either
  * order: publishing this ahead of the KV write changes nothing.
  */
-export async function getSystemPrompt(env: ResumeEnv): Promise<string> {
+async function getSystemPrompt(env: ResumeEnv): Promise<string> {
   const fromKv = await env.CONTENT_KV.get('resume:prompt')
   if (fromKv) return fromKv
   if (env.RESUME_SYSTEM_PROMPT) return env.RESUME_SYSTEM_PROMPT

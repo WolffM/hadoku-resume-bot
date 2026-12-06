@@ -21,7 +21,7 @@ export interface ImportedResume {
 }
 
 /** Longest résumé accepted, in characters: several times a long CV. */
-export const MAX_RESUME_CHARS = 60_000
+const MAX_RESUME_CHARS = 60_000
 const MAX_BLOCKS = 60
 const MAX_BLOCK_CHARS = 12_000
 
@@ -103,7 +103,7 @@ const LINKEDIN = /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/[^\s|,;)]+/i
 const GITHUB = /(?:https?:\/\/)?github\.com\/[^\s|,;)]+/i
 
 /** Read contact fields off the lines between the name and the first section. */
-export function parseContact(name: string, preamble: string[]): ContactProfile {
+function parseContact(name: string, preamble: string[]): ContactProfile {
   const text = preamble.join('\n')
   const contact: ContactProfile = {
     name,

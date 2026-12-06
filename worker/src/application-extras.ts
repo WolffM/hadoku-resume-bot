@@ -40,7 +40,7 @@ export interface ScreeningAnswer {
   a: string
 }
 
-export interface ApplicationExtras {
+interface ApplicationExtras {
   /**
    * The cover letter, produced in the same call as the rest of the kit. Folding
    * it in here (rather than a separate /cover-letter request) removes one LLM

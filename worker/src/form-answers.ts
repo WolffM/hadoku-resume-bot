@@ -22,9 +22,9 @@ import type { ScreeningAnswer } from './application-extras.js'
  */
 
 /** The most questions one call drafts; a form with more is not a normal form. */
-export const MAX_FORM_QUESTIONS = 25
+const MAX_FORM_QUESTIONS = 25
 /** The longest label kept; Greenhouse's longest real ones run ~300 characters. */
-export const MAX_QUESTION_CHARS = 500
+const MAX_QUESTION_CHARS = 500
 
 export interface FormAnswersInput {
   job_title: string
