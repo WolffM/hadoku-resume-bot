@@ -9,7 +9,7 @@ import type { ContentScope } from './scope.js'
  * absent we fall back to a section derived from the block type, so the assembler
  * still produces correct structure for blocks authored before the tag existed.
  */
-export type SectionId =
+type SectionId =
   | 'header'
   | 'summary'
   | 'experience-primary'
@@ -23,7 +23,7 @@ export type SectionId =
   | 'extra'
 
 /** Sections in render order, top of page 1 to bottom of the last page. */
-export const SECTION_ORDER: readonly SectionId[] = [
+const SECTION_ORDER: readonly SectionId[] = [
   'header',
   'summary',
   'experience-primary',
@@ -38,7 +38,7 @@ export const SECTION_ORDER: readonly SectionId[] = [
  * something has already been rendered above). This is what makes the three-page
  * layout deterministic: projects always open page 2, skills always open page 3.
  */
-export const PAGE_BREAK_BEFORE: ReadonlySet<SectionId> = new Set(['projects', 'skills'])
+const PAGE_BREAK_BEFORE: ReadonlySet<SectionId> = new Set(['projects', 'skills'])
 
 /**
  * Sentinel line inserted between page groups. Both renderers recognise it: the
@@ -95,7 +95,7 @@ export interface ResumeLayout {
   projectCategories: ReadonlyArray<{ id: string; heading: string }> | null
 }
 
-export const OWNER_LAYOUT: ResumeLayout = {
+const OWNER_LAYOUT: ResumeLayout = {
   order: SECTION_ORDER,
   headings: SECTION_HEADINGS,
   pageBreakBefore: PAGE_BREAK_BEFORE,
@@ -162,7 +162,7 @@ function stripLeadingHeading(content: string, heading: string): string {
  * tailoring pipeline selects from per job; only canonical blocks appear by
  * default, which is what keeps the default résumé to its intended page count.
  */
-export const CANONICAL_TAG = 'canonical'
+const CANONICAL_TAG = 'canonical'
 
 /**
  * Blocks tagged `always` are structural — the header, and heading-carrying
