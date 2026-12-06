@@ -64,8 +64,6 @@
     "@wolffm/worker-utils": "npm:@hadoku/worker-utils@^2.0.4",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^16.5.0",
     "prettier": "^3.10.1",
     "react": "^19.3.1",
@@ -73,8 +71,7 @@
     "stylelint": "^17.16.0",
     "stylelint-value-no-unknown-custom-properties": "^6.1.1",
     "typescript": "^5.9.3",
-    "vite": "^7.3.8",
-    "vite-plugin-dts": "^4.5.4"
+    "vite": "^7.3.8"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.6.0",
