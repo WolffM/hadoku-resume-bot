@@ -69,10 +69,6 @@ export function deleteBlock(id: string): Promise<{ deleted: true; id: string }> 
   return req(`/blocks/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-export function reorderBlocks(ids: string[]): Promise<{ ids: string[] }> {
-  return req('/reorder', { method: 'PUT', body: JSON.stringify({ ids }) })
-}
-
 export function saveFeedback(id: string, text: string): Promise<{ feedback: Feedback }> {
   return req(`/feedback/${encodeURIComponent(id)}`, {
     method: 'POST',
