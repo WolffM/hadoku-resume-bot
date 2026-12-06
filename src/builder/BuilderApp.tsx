@@ -11,6 +11,7 @@ import {
   type Feedback
 } from './api'
 import { BlockCard } from './BlockCard'
+import { facetOf } from './facet'
 import { useBuilderAuth, redirectToAuth } from './useBuilderAuth'
 
 const BLOCK_TYPES: BlockType[] = [
@@ -21,13 +22,6 @@ const BLOCK_TYPES: BlockType[] = [
   'summary',
   'header'
 ]
-
-export function facetOf(tag: string): 'tech' | 'layer' | 'story' | 'plain' {
-  if (tag.startsWith('tech:')) return 'tech'
-  if (tag.startsWith('layer:')) return 'layer'
-  if (tag.startsWith('story:')) return 'story'
-  return 'plain'
-}
 
 type SortMode = 'order' | 'priority' | 'type' | 'feedback'
 

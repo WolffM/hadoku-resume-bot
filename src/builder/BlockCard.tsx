@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { facetOf } from './BuilderApp'
+import { facetOf } from './facet'
 import type { BlockType, FeedbackEntry, ResumeBlock } from './api'
 
 const BLOCK_TYPES: BlockType[] = [
