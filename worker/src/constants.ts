@@ -68,11 +68,7 @@ export const LLM_CONFIG = {
  * MISTRAL_API_KEY were added against a hardcoded three-name union.
  */
 export type ProviderEnvKey =
-  | 'GROQ_API_KEY'
-  | 'GEMINI_API_KEY'
-  | 'GEMINI_API_KEY_2'
-  | 'CLOUDFLARE_AI_TOKEN'
-  | 'MISTRAL_API_KEY'
+  'GROQ_API_KEY' | 'GEMINI_API_KEY' | 'GEMINI_API_KEY_2' | 'CLOUDFLARE_AI_TOKEN' | 'MISTRAL_API_KEY'
 
 export const LLM_PROVIDERS: {
   name: string

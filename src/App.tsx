@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
 import { AppHeader, LoadingSkeleton } from '@wolffm/task-ui-components'
 import { useHadokuTheme, HadokuThemeRoot } from '@wolffm/themes'
 import type { ResumeBotAppProps } from './entry'

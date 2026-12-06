@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
+import { useState, useRef, useEffect, useImperativeHandle, forwardRef, type FormEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -83,7 +83,7 @@ const ChatInterface = forwardRef<ChatInterfaceRef, ChatInterfaceProps>(
       }
     }))
 
-    async function handleSendMessage(e: React.FormEvent) {
+    async function handleSendMessage(e: FormEvent) {
       e.preventDefault()
 
       if (!inputValue.trim() || isLoading) return

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { logger } from '@wolffm/logger/client'
 import { fetchResume, resumePdfUrl, type ResumePacket } from '../services/api'
 import { ResumeDocument } from './ResumeDocument'
@@ -72,7 +72,7 @@ export default function ResumeViewer({
     return () => document.removeEventListener('click', handleClick)
   }, [])
 
-  const handleContextMenu = (e: React.MouseEvent) => {
+  const handleContextMenu = (e: MouseEvent) => {
     e.preventDefault()
     const selection = window.getSelection()
     const selectedText = selection?.toString().trim()
