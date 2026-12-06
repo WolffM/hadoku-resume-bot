@@ -17,7 +17,7 @@ const DEFAULT_CONTACT_URL = '/contact/'
 
 /** Download filename stem: "Matthaeus Wolff" → "matthaeus-wolff-resume". Must
  *  stay in sync with the worker's /resume.pdf Content-Disposition filename. */
-export function resumeFilenameBase(ownerName?: string): string {
+function resumeFilenameBase(ownerName?: string): string {
   const slug = (ownerName ?? '')
     .trim()
     .toLowerCase()

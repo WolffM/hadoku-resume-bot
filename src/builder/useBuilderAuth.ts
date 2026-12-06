@@ -15,7 +15,7 @@ export function redirectToAuth(): void {
   window.location.replace(`/auth?return=${ret}`)
 }
 
-export type AuthStatus = 'checking' | 'authorized' | 'redirecting'
+type AuthStatus = 'checking' | 'authorized' | 'redirecting'
 
 export interface BuilderAuth {
   status: AuthStatus

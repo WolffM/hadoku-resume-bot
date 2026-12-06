@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm'
 // carries this sentinel between page groups. react-markdown drops the raw HTML
 // comment, so we split on it and render each page as its own sheet with the
 // print-only pagebreak element between them.
-export const PAGE_BREAK_MARKER = '<!-- page-break -->'
+const PAGE_BREAK_MARKER = '<!-- page-break -->'
 
 /**
  * The assembler emits one `# Heading` per résumé section (worker/src/skeleton.ts
@@ -34,7 +34,7 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export function splitSections(page: string): Section[] {
+function splitSections(page: string): Section[] {
   const sections: Section[] = []
   let current: { id: string; heading: string | null; body: string[] } = {
     id: 'masthead',

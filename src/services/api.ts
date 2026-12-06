@@ -12,7 +12,7 @@ export interface ChatResponse {
   }
 }
 
-export interface ResumeResponse {
+interface ResumeResponse {
   content: string
   variant?: string
   label?: string
@@ -31,7 +31,7 @@ export interface ResumePacket {
   jobTitle: string | null
 }
 
-export interface ApiError {
+interface ApiError {
   error: string
   message?: string
   retryAfter?: number
