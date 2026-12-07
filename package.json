@@ -64,6 +64,7 @@
     "@wolffm/worker-utils": "npm:@hadoku/worker-utils@^2.0.5",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.0.1",
     "globals": "^16.5.0",
     "prettier": "^3.10.1",
     "react": "^19.3.1",
