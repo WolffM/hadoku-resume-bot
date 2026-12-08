@@ -31,7 +31,11 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request's older run answers a question nobody is asking, so the next
+  # push cancels it. A run on main is never cancelled: the one in flight
+  # finishes, and a burst collapses into one pending run whose commit contains
+  # every commit it superseded (hadoku_site docs/operations/CI_STANDARD.md).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -66,7 +70,13 @@ jobs:
     # home LAN. author_association is computed by GitHub, not the submitter.
     runs-on: ${{ fromJSON((github.event_name == 'pull_request' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) && '["ubuntu-latest"]') || vars.CI_RUNNER) }}
     timeout-minutes: 15
+    outputs:
+      started-at: ${{ steps.start.outputs.at }}
     steps:
+      - name: Mark the start, for the report job's duration
+        id: start
+        run: echo "at=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
       # fetch-depth: 0 — the scope step diffs against the PR base, and a shallow
       # clone has no common ancestor to diff with.
       - uses: actions/checkout@v6
@@ -219,3 +229,28 @@ jobs:
       - name: Test
         if: steps.scope.outputs.run == 'true'
         run: pnpm run --if-present test
+
+  # Until 2026-12-08 this workflow reported nothing: a red main was seen only
+  # by whoever opened the Actions tab. One report for the three jobs, so a
+  # broken install is one alert and not three. Same runner selection as the
+  # jobs above; it runs none of the PR's code. From a GitHub-hosted runner
+  # report-job sends nothing and says so.
+  report:
+    name: report
+    needs: [typecheck, lint, test]
+    if: always()
+    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) && '["ubuntu-latest"]') || vars.CI_RUNNER) }}
+    timeout-minutes: 5
+    steps:
+      - name: Carry the run's start, so the reported duration is real
+        run: echo "JOB_STARTED_AT=${{ needs.typecheck.outputs.started-at }}" >> "$GITHUB_ENV"
+
+      - name: Report the outcome so a silent failure can't hide
+        if: always()
+        uses: WolffM/hadoku-actions/report-job@v1
+        with:
+          job-name: resume-bot:ci
+          outcome: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+          service-key: ${{ secrets.KEY_SERVICE_RESUME_BOT }}
+          started-at: ${{ env.JOB_STARTED_AT }}
+          timeout-minutes: 15
