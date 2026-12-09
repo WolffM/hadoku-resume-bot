@@ -13,7 +13,7 @@ Both ship in `dist/` via `pnpm build` (runs two vite builds + tsc).
 
 - **UI**: hadoku_site imports mount/unmount, provides React + @wolffm/themes as peer deps
 - **Worker**: hadoku_site imports `createResumeHandler`, wires it into its Cloudflare Worker
-- **Publish**: on push to main, `publish.yml` publishes to GitHub Packages and dispatches `packages_updated` to `WolffM/hadoku_site`
+- **Publish**: once CI passes on a push to main, `publish.yml` publishes to GitHub Packages and dispatches `packages_updated` to `WolffM/hadoku_site`
 - **Sibling repo**: `../hadoku_site/`
 
 ## Worker API bindings (Cloudflare)

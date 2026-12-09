@@ -104,7 +104,8 @@ There is no end-to-end suite; the UI is still verified by hand.
 
 ## How it deploys
 
-Push to `main` publishes to GitHub Packages and dispatches a
+Once CI passes on a push to `main`, `publish.yml` publishes to GitHub
+Packages and dispatches a
 `packages_updated` event; the parent site pulls the new version and
 redeploys. **Versions are CI's**, computed once at publish time from the
 registry's current version — nobody bumps one by hand, and no commit hook
