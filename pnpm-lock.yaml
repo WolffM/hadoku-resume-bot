@@ -120,8 +120,8 @@ packages:
       zod:
         optional: true
 
-  '@asteasolutions/zod-to-openapi@9.2.0':
-    resolution: {integrity: sha512-csyvUb+2q8kBYME4JkuCWDYC42Td+HUDz/GVo6LUqyv/GrswEjpuS4y7GoPRxqhE3KGO/U1y1VdflvMc4EMnDw==}
+  '@asteasolutions/zod-to-openapi@9.3.0':
+    resolution: {integrity: sha512-QjzeCHSiA2BXFtm/bO0260E+Pq/TaeyAm/fHBcE+tmrvRDjTjcGx5mWr62AJk/LMmfVKA9IahjzDTplRpUWZFA==}
     peerDependencies:
       zod: ^4.0.0
 
@@ -2053,7 +2053,7 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
-  '@asteasolutions/zod-to-openapi@9.2.0(zod@4.6.7)':
+  '@asteasolutions/zod-to-openapi@9.3.0(zod@4.6.7)':
     dependencies:
       openapi3-ts: 4.6.3
       zod: 4.6.7
@@ -2371,7 +2371,7 @@ snapshots:
 
   '@hono/zod-openapi@1.6.4(hono@4.13.23)(zod@4.6.7)':
     dependencies:
-      '@asteasolutions/zod-to-openapi': 9.2.0(zod@4.6.7)
+      '@asteasolutions/zod-to-openapi': 9.3.0(zod@4.6.7)
       '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
       hono: 4.13.23
       openapi3-ts: 4.6.3
